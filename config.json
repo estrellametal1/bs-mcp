@@ -1,0 +1,50 @@
+{
+  "name": "Deus OS — Command Center",
+  "version": "1.0.0-phase-a",
+  "listen_host": "127.0.0.1",
+  "listen_port": 18791,
+  "http_accept_backlog": 256,
+  "issuer": "https://example.com",
+  "resource": "https://example.com/mcp",
+  "runtime_directory": "runtime",
+  "global_slots": 128,
+  "reserved_control_slots": 8,
+  "poll_interval": 0.01,
+  "devices": [
+    {
+      "device_id": "owner-desktop",
+      "display_name": "Owner's Desktop",
+      "online": true,
+      "max_concurrency": 128,
+      "class_limits": {"diagnostic": 128, "filesystem": 64, "shell": 32, "coding": 8, "browser": 1, "desktop": 0, "research": 0, "inference": 0},
+      "capabilities": ["cc_echo", "cc_read_file", "cc_write_file", "cc_list_directory", "cc_run_command", "cc_diagnostic_wait", "cc_browser_read"],
+      "metadata": {"owner_actor_id": "owner", "executor": "local-independent", "phase": "A", "desktop": "not_enrolled", "browser": "isolated_page_read", "inference": "not_configured", "original_gateway_command_limit": 32}
+    },
+    {
+      "device_id": "peer-desktop",
+      "display_name": "Peer's Desktop",
+      "online": false,
+      "max_concurrency": 0,
+      "class_limits": {},
+      "capabilities": [],
+      "metadata": {"owner_actor_id": "peer", "phase": "B", "enrollment": "pending", "authorization": "no_grants", "contacted_in_phase_a": false}
+    }
+  ],
+  "initial_grants": [
+    {"actor_id": "owner", "device_id": "owner-desktop", "tools": ["*"], "work_classes": ["*"]}
+  ],
+  "grant_reference": "Owner explicit Phase A installation and acceptance mission 2026-11-18; no workspace-membership grants",
+  "allowed_origins": ["https://example.com", "https://chatgpt.com", "https://chat.openai.com"],
+  "memory_min_available_mb": 2048,
+  "cpu_pause_threshold_percent": 95,
+  "resource_admission_work_classes": ["shell", "coding", "inference"],
+  "browser_enabled": true,
+  "desktop_enabled": false
+  ,"transport": {
+    "enabled": false,
+    "account_id": "<ACCOUNT_ID>",
+    "tunnel_id": "<TUNNEL_ID>",
+    "vpc_service_id": "<VPC_SERVICE_ID>",
+    "cloudflared_path": "<REPO_ROOT>\\tools\\cloudflared.exe"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "deus-mcp-permanent-hosts",
+  "main": "worker.mjs",
+  "account_id": "<ACCOUNT_ID>",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "vpc_services": [
+    {
+      "binding": "PEER_GATEWAY",
+      "service_id": "<PEER_VPC_SERVICE_ID>"
+    },
+    {
+      "binding": "COMMAND_CENTER_GATEWAY",
+      "service_id": "<VPC_SERVICE_ID>"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "peer.example.com",
+      "custom_domain": true,
+      "zone_id": "<ZONE_ID>"
+    },
+    {
+      "pattern": "example.com",
+      "custom_domain": true,
+      "zone_id": "<ZONE_ID>"
+    }
+  ]
+}

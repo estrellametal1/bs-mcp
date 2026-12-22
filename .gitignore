@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+
+# Node tooling (cloudflare/)
+node_modules/
+tests/dispatcher_lightweight_measurements.json
