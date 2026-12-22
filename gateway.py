@@ -1,4 +1,4 @@
-"""Deus OS Command Center: independent authenticated MCP, control and dispatch."""
+"""BS MCP: independent authenticated MCP, control and dispatch."""
 from __future__ import annotations
 import argparse
 import datetime as dt
@@ -58,12 +58,59 @@ def validate_schema(value,schema,label='arguments'):
 
 def verify_runtime_acl(path):
     if os.name!='nt':return
-    quoted=str(path).replace("'","''")
-    command="$a=Get-Acl -LiteralPath '"+quoted+"';$s=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$bad=@($a.Access|Where-Object{$_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notin @($s,'S-1-5-18')});if(-not $a.AreAccessRulesProtected -or $bad.Count -gt 0){exit 3};exit 0"
+    # The runtime store holds OAuth/broker state: inheritance off, only the
+    # current owner and SYSTEM may hold Allow ACEs. Enumerate read-only, then
+    # repair with icacls (proven forms: /remove and /grant:r take *SID args).
+    # Failures raise with the exact manual repair command so new users are
+    # never left with a dead-end error.
     ps=str(Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32/WindowsPowerShell/v1.0/powershell.exe')
-    env=dict(os.environ);env['PSModulePath']=str(Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32/WindowsPowerShell/v1.0/Modules')+';'+str(Path(os.environ.get('ProgramFiles',r'C:\Program Files'))/'WindowsPowerShell/Modules')
-    check=subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',command],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW,timeout=15,env=env)
-    if check.returncode:raise RuntimeError('Runtime ACL must disable inheritance and allow only the current owner and SYSTEM before startup')
+    icacls=str(Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32/icacls.exe')
+    env=dict(os.environ)
+    env['PSModulePath']=str(Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32/WindowsPowerShell/v1.0/Modules')+';'+str(Path(os.environ.get('ProgramFiles',r'C:\Program Files'))/'WindowsPowerShell/Modules')
+    quoted=str(path).replace("'","''")
+    manual=('Repair manually: icacls "<runtime>" /inheritance:r ; '
+            'icacls "<runtime>" /remove *<extra-sid> ; '
+            'icacls "<runtime>" /grant:r *<your-sid>:(OI)(CI)F *S-1-5-18:(OI)(CI)F ; '
+            'then the directory must be access-protected with only owner + SYSTEM Allow ACEs.')
+    enum_cmd=("$a=Get-Acl -LiteralPath '"+quoted+"';$keep=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18');"
+              "$bad=@();foreach($ace in $a.Access){if($ace.AccessControlType -eq 'Allow'){$id=$ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value;"
+              "if($id -notin $keep){$bad+=$id}}};"
+              "$p='U';if($a.AreAccessRulesProtected){$p='P'};"
+              "Write-Output ($p+'|'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value+'|'+($bad -join ' '))")
+    check=subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',enum_cmd],
+                         capture_output=True,text=True,creationflags=subprocess.CREATE_NO_WINDOW,timeout=30,env=env)
+    if check.returncode:
+        raise RuntimeError('Runtime ACL check failed: '+manual)
+    parts=(check.stdout or '').strip().split('|')
+    if len(parts)!=3:
+        raise RuntimeError('Runtime ACL check returned an unexpected answer: '+manual)
+    protected,owner_sid,bad=parts[0]=='P',parts[1],[s for s in parts[2].split() if s]
+    if not protected:
+        subprocess.run([icacls,str(path),'/inheritance:r'],capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW,timeout=30)
+        # Inherited ACEs are gone; re-enumerate so /remove only sees real explicit ones.
+        check=subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',enum_cmd],
+                             capture_output=True,text=True,creationflags=subprocess.CREATE_NO_WINDOW,timeout=30,env=env)
+        parts=(check.stdout or '').strip().split('|')
+        if len(parts)==3:
+            protected,owner_sid,bad=parts[0]=='P',parts[1],[s for s in parts[2].split() if s]
+    if bad:
+        rc=subprocess.run([icacls,str(path),'/remove']+['*'+s for s in bad],
+                          capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW,timeout=30).returncode
+        if rc:
+            raise RuntimeError('Runtime ACL repair could not remove extra principals (%d): '%rc+manual)
+    rc=subprocess.run([icacls,str(path),'/grant:r','*%s:(OI)(CI)F'%owner_sid,'*S-1-5-18:(OI)(CI)F'],
+                      capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW,timeout=30).returncode
+    if rc:
+        raise RuntimeError('Runtime ACL repair could not grant owner+SYSTEM (%d): '%rc+manual)
+    verify_cmd=("$a=Get-Acl -LiteralPath '"+quoted+"';$keep=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18');"
+                "$ok=$a.AreAccessRulesProtected;foreach($ace in $a.Access){if($ace.AccessControlType -eq 'Allow'){"
+                "$id=$ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value;"
+                "if($id -notin $keep){$ok=$false}}};if($ok){exit 0}else{exit 3}")
+    check2=subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',verify_cmd],
+                          capture_output=True,text=True,creationflags=subprocess.CREATE_NO_WINDOW,timeout=30,env=env)
+    if check2.returncode:
+        raise RuntimeError('Runtime ACL could not be restricted to the current owner and SYSTEM. '+manual)
 
 TOOLS=[
 tool('cc_status','Read this shared gateway identity, actual active/queued jobs and measured host capacity.',obj()),
@@ -284,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             if path in ('/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp'):self.respond(200,self.app.oauth.protected_resource_metadata());return
             if path=='/oauth/authorize':
                 pending=self.app.oauth.begin_authorization(query);code=html.escape(pending['human_code']);rid=json.dumps(pending['request_id'])
-                page='<!doctype html><meta charset="utf-8"><title>Deus OS Command Center consent</title><h1>Deus OS — Command Center</h1><p>Approve this exact request in the local Command Center owner console. Workspace membership grants no device access.</p><p>Pairing code: <strong>'+code+'</strong></p><p id="state">Waiting for local owner approval.</p><script>const id='+rid+';setInterval(async()=>{let r=await fetch("/oauth/wait?request_id="+encodeURIComponent(id));let j=await r.json();if(j.redirect_url)location.replace(j.redirect_url);else document.getElementById("state").textContent=j.status;},1000);</script>'
+                page='<!doctype html><meta charset="utf-8"><title>BS MCP consent</title><h1>BS MCP — Brain Slayer MCP Connector</h1><p>Approve this exact request in the local Command Center owner console. Workspace membership grants no device access.</p><p>Pairing code: <strong>'+code+'</strong></p><p id="state">Waiting for local owner approval.</p><script>const id='+rid+';setInterval(async()=>{let r=await fetch("/oauth/wait?request_id="+encodeURIComponent(id));let j=await r.json();if(j.redirect_url)location.replace(j.redirect_url);else document.getElementById("state").textContent=j.status;},1000);</script>'
                 self.respond(200,page,{'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"},'text/html; charset=utf-8');return
             if path=='/oauth/wait':
                 rid=query.get('request_id',[])
@@ -326,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
             if request_id is None:self.respond(202);return
             if method=='initialize':
                 selected=params.get('protocolVersion','2025-03-26');selected=selected if selected in PROTOCOLS and selected!='2026-07-28' else '2025-11-25'
-                result={'protocolVersion':selected,'capabilities':{'tools':{'listChanged':False}},'serverInfo':{'name':'Deus OS — Command Center','version':VERSION},'instructions':'All operations require explicit user and destination-device authorization. Long-running operations return durable job IDs; queued is not running.'}
+                result={'protocolVersion':selected,'capabilities':{'tools':{'listChanged':False}},'serverInfo':{'name':'BS MCP — Brain Slayer MCP Connector','version':VERSION},'instructions':'All operations require explicit user and destination-device authorization. Long-running operations return durable job IDs; queued is not running.'}
             elif method=='server/discover':result={'supportedVersions':PROTOCOLS,'capabilities':{'tools':{'listChanged':False}},'instructions':'Use cc_devices, explicit device IDs and durable job polling.'}
             elif method=='ping':result={}
             elif method=='tools/list':
@@ -342,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:result={'content':[{'type':'text','text':json.dumps({'error':str(e)[:400],'actor_id':principal['actor_id']})}],'isError':True}
             else:self.respond(404,{'jsonrpc':'2.0','id':request_id,'error':{'code':-32601,'message':'Method not found'}});return
             if version=='2026-07-28':
-                result['resultType']='complete';result.setdefault('_meta',{})['io.modelcontextprotocol/serverInfo']={'name':'Deus OS — Command Center','version':VERSION}
+                result['resultType']='complete';result.setdefault('_meta',{})['io.modelcontextprotocol/serverInfo']={'name':'BS MCP — Brain Slayer MCP Connector','version':VERSION}
             self.respond(200,{'jsonrpc':'2.0','id':request_id,'result':result})
         except OAuthError as e:self.oauth_error(e)
         except (ValueError,KeyError,TypeError) as e:self.respond(400,{'error':'invalid_request','error_description':str(e)[:200]})

@@ -1,4 +1,4 @@
-"""Independent OAuth 2.1/PKCE store for Deus OS Command Center.
+"""Independent OAuth 2.1/PKCE store for BS MCP.
 
 No approval route is exposed by this module. The local owner console calls
 approve() with a displayed association code and an explicitly selected user.
@@ -96,7 +96,7 @@ def _dpapi(raw, entropy, decrypt=False):
     fn.argtypes = [ctypes.POINTER(Blob), ctypes.c_void_p if decrypt else w.LPCWSTR,
                    ctypes.POINTER(Blob), ctypes.c_void_p, ctypes.c_void_p, w.DWORD, ctypes.POINTER(Blob)]
     fn.restype = w.BOOL
-    description = None if decrypt else 'Deus OS Command Center pending authorization'
+    description = None if decrypt else 'BS MCP pending authorization'
     if not fn(ctypes.byref(source), description, ctypes.byref(extra), None, None, 1, ctypes.byref(result)):
         raise OAuthError('oauth_encrypted_state_unavailable', 503)
     try:
@@ -188,7 +188,7 @@ class OAuthStore:
     def protected_resource_metadata(self):
         return {'resource': self.resource, 'authorization_servers': [self.issuer],
                 'scopes_supported': sorted(RESOURCE_SCOPES), 'bearer_methods_supported': ['header'],
-                'resource_name': 'Deus OS — Command Center'}
+                'resource_name': 'BS MCP — Brain Slayer MCP Connector'}
 
     resource_metadata = protected_resource_metadata
 

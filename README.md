@@ -1,4 +1,6 @@
-# Deus Command Center MCP Connector
+# BS MCP — Brain Slayer MCP Connector
+
+Formerly Deus OS Command Center. Same architecture, owner-consented OAuth, local-first.
 
 The Deus Command Center MCP Connector is a local-first Model Context Protocol (MCP) gateway for a
 personal command center: an owner-consented OAuth endpoint in front of a durable job dispatcher, a
@@ -118,3 +120,15 @@ This software is intentionally capable. Read this section before deploying it.
   reporting completion.
 - This baseline is sanitized: it contains no credentials, no live deployment receipts and no
   personal identifiers. Review `docs/` for the operating model before re-deploying.
+
+## Hermes Marketplace (Agent Plugins v1)
+
+This repository is also a portable Agent Plugins v1 package (`plugin.json` + `mcp.json`).
+
+1. Start the gateway locally: `Copy-Item config.example.json config.json`, fill the placeholders,
+   then `python gateway.py --config config.json` (loopback only by default).
+2. `hermes plugins install estrellametal1/bs-mcp --no-enable`
+3. `hermes plugins enable bs-mcp`
+
+The `bs-mcp` server entry is streamable HTTP to `http://127.0.0.1:18791/mcp`. The package declares
+its server `untrusted`, so Hermes asks for per-tool-call approval before any cc_* tool runs.

@@ -63,7 +63,7 @@ $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -Execution
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
 # No repeat interval, restart-on-failure policy, idle requirement, or periodic recovery task.
 $definition = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-    -Description 'Independent Deus OS Command Center. Same-user interactive logon only; persistent gateway Stop remains authoritative.'
+    -Description 'Independent BS MCP. Same-user interactive logon only; persistent gateway Stop remains authoritative.'
 
 $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($existing) {

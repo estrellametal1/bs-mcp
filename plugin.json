@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "bs-mcp",
+  "version": "1.0.0",
+  "description": "BS MCP \u2014 Brain Slayer MCP Connector: local-first MCP gateway (dispatcher, peer broker, isolated executor, OAuth owner consent) exposing the cc_* tool family over loopback streamable HTTP.",
+  "homepage": "https://github.com/estrellametal1/bs-mcp",
+  "repository": "https://github.com/estrellametal1/bs-mcp",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "brain-slayer",
+    "command-center",
+    "windows",
+    "local-first"
+  ],
+  "author": {
+    "name": "EMP Software",
+    "email": "estrellametal1@gmail.com"
+  },
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "bs-mcp": {
+          "trust": "untrusted"
+        }
+      }
+    }
+  }
+}
