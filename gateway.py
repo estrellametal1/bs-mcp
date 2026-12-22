@@ -150,7 +150,7 @@ class App:
         self.started=utc();self.identity=process_identity();self.exit_event=threading.Event()
         self.control_capacity=threading.BoundedSemaphore(int(self.config.get('reserved_control_slots',8)))
         self.oauth=OAuthStore(self.runtime/'oauth.sqlite3',self.config['issuer'],self.config['resource'])
-        self.broker=Broker(self.runtime/'broker.sqlite3')
+        self.broker=Broker(self.runtime/'broker.sqlite3',self.config['resource'])
         self.executor=LocalExecutor(self.root,self.runtime,self.config)
         self.measured_resources=resources()
         self.config['resource_gate']=self.resource_gate
@@ -305,7 +305,12 @@ class Handler(BaseHTTPRequestHandler):
     def validate(self):
         origin=self.headers.get('Origin');host=self.headers.get('Host','').split(':')[0]
         if origin and origin not in self.app.config['allowed_origins']:self.respond(403,{'error':'invalid_origin'});return False
-        if host not in ('127.0.0.1','localhost','example.com'):self.respond(403,{'error':'invalid_host'});return False
+        allowed={'127.0.0.1','localhost'}
+        for _src in [self.app.config.get('issuer','')]+list(self.app.config.get('allowed_origins') or []):
+            try:allowed.add((urlsplit(_src).hostname or '').lower())
+            except Exception:pass
+        allowed.discard('')
+        if host not in allowed:self.respond(403,{'error':'invalid_host'});return False
         return True
     def body(self):
         if self.headers.get('Transfer-Encoding'):raise ValueError('transfer_encoding_not_supported')

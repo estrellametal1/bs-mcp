@@ -15,13 +15,22 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parent
-ISSUER = 'https://example.com'
-RESOURCE = ISSUER + '/mcp'
+
+
+def _issuer_resource():
+    cfg_path = ROOT / 'config.json'
+    if not cfg_path.is_file():
+        raise RuntimeError('config.json is required next to owner_console.py '
+                           '(copy config.example.json and fill it in)')
+    cfg = json.loads(cfg_path.read_text(encoding='utf-8-sig'))
+    issuer = str(cfg['issuer']).rstrip('/')
+    return issuer, str(cfg.get('resource') or issuer + '/mcp')
 
 
 def oauth_store(runtime: Path):
     from oauth import OAuthStore
-    return OAuthStore(runtime / 'oauth.sqlite3', ISSUER, RESOURCE)
+    issuer, resource = _issuer_resource()
+    return OAuthStore(runtime / 'oauth.sqlite3', issuer, resource)
 
 
 def safe_pending(value):

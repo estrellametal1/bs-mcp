@@ -24,12 +24,15 @@ class ExecutorTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.runtime = self.root / 'runtime'
         self.runtime.mkdir()
-        self.files = self.root / 'scratch'
-        self.files.mkdir()
+        # Jobs run outside the protected gateway folder, mirroring production:
+        # root is the installed connector directory and must stay read-only to tools.
+        self.workdir = tempfile.TemporaryDirectory(prefix='deus-cc-executor-work-')
+        self.files = Path(self.workdir.name)
         self.executor = LocalExecutor(self.root, self.runtime, {})
 
     def tearDown(self):
         self.executor.close()
+        self.workdir.cleanup()
         self.directory.cleanup()
 
     def job(self, tool, arguments=None, device='owner-desktop'):

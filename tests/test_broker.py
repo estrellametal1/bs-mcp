@@ -14,7 +14,7 @@ class BrokerTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix='deus-cc-broker-')
         self.path = Path(self.directory.name) / 'broker.sqlite3'
-        self.broker = Broker(self.path)
+        self.broker = Broker(self.path, 'https://example.com/mcp')
 
     def tearDown(self):
         self.broker.close()
@@ -224,7 +224,7 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(64, len(inbox['messages']))
         self.assertEqual(64, len({m['message_id'] for m in inbox['messages']}))
         self.broker.close()
-        self.broker = Broker(self.path)
+        self.broker = Broker(self.path, 'https://example.com/mcp')
         self.assertEqual(64, len(self.broker.inbox('peer', 'peer-gpt', limit=100)['messages']))
 
     def test_server_client_grant_context_audited_without_secret_copy(self):

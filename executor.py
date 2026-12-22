@@ -75,7 +75,7 @@ class LocalExecutor:
         resolved=p.resolve()
         # The shared file API cannot read its OAuth database or other connectors'
         # credentials. Shell is explicitly owner-authorized and is not a sandbox.
-        protected=[self.runtime,Path(r'<REPO_ROOT>'),Path.home()/'.cloudflared',Path(os.environ.get('APPDATA',''))/'xdg.config'/'.wrangler']
+        protected=[self.runtime,self.root,Path.home()/'.cloudflared',Path(os.environ.get('APPDATA',''))/'xdg.config'/'.wrangler']
         if any(resolved==x.resolve() or x.resolve() in resolved.parents for x in protected):
             raise ExecutionError('protected_control_or_credential_path')
         for ancestor in [p,*p.parents]:

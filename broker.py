@@ -24,7 +24,8 @@ IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 
 
 class Broker:
-    def __init__(self, db_path):
+    def __init__(self, db_path, resource=None):
+        self.resource=resource
         self.db_path = str(Path(db_path).resolve())
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -144,8 +145,7 @@ class Broker:
     def _touch(self, peer_id):
         self._db.execute("UPDATE broker_peers SET last_seen=? WHERE peer_id=? AND registered=1", (time.time(), peer_id))
 
-    @staticmethod
-    def _authentication_context(actor_id, session_context):
+    def _authentication_context(self, actor_id, session_context):
         """Allowlisted SERVER-SUPPLIED OAuth audit context, never a tool argument.
 
         Client identity also enforces the peer binding, while grant identity is
@@ -165,7 +165,8 @@ class Broker:
             if not isinstance(item, str) or not 1 <= len(item) <= 2048:
                 raise ValueError("incomplete_server_authentication_context")
             value[key] = item
-        if value["resource"] != "https://example.com/mcp" or not {"deus:command", "deus:messages"}.intersection(value["scope"].split()):
+        expected=getattr(self,"resource",None)
+        if (expected and value["resource"] != expected) or not {"deus:command", "deus:messages"}.intersection(value["scope"].split()):
             raise PermissionError("authentication_context_resource_or_scope_mismatch")
         return value
 

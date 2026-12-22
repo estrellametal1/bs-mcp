@@ -132,3 +132,15 @@ This repository is also a portable Agent Plugins v1 package (`plugin.json` + `mc
 
 The `bs-mcp` server entry is streamable HTTP to `http://127.0.0.1:18791/mcp`. The package declares
 its server `untrusted`, so Hermes asks for per-tool-call approval before any cc_* tool runs.
+
+## Default example grants (read this before you run it)
+
+The shipped `config.example.json` is deliberately minimal: the owner device is
+granted the **diagnostic** work class only. Shell, filesystem writes and browser
+reads are NOT granted by the example. Expanding `class_limits` or `tools` is an
+explicit owner decision made through `owner_console.py grant` — each work class
+is documented in `docs/DISPATCHER.md`, and every grant is audited.
+
+The example also runs the OAuth issuer on the loopback origin
+(`http://127.0.0.1:18791`) so the documented local setup signs in out of the
+box. A non-loopback deployment must use a canonical HTTPS issuer on port 443.

@@ -110,10 +110,19 @@ def _dpapi(raw, entropy, decrypt=False):
 class OAuthStore:
     def __init__(self, db_path, issuer='https://example.com', resource=None, clock=time.time):
         u = urlsplit(issuer)
-        if (u.scheme != 'https' or not u.hostname or u.username or u.password or u.query
-                or u.fragment or u.path not in ('', '/') or u.port not in (None, 443)):
-            raise ValueError('Canonical HTTPS issuer origin required')
-        self.issuer = 'https://' + u.hostname.lower()
+        host = (u.hostname or '').lower()
+        if host in ('127.0.0.1', 'localhost', '::1'):
+            # Local-first setups are legitimate: the gateway itself is loopback-bound,
+            # so a plain-HTTP loopback issuer is accepted here (and only here).
+            if (u.scheme != 'http' or u.username or u.password or u.query
+                    or u.fragment or u.path not in ('', '/')):
+                raise ValueError('Loopback issuers must be credential-free HTTP origins without paths')
+            self.issuer = 'http://' + host + (':' + str(u.port) if u.port else '')
+        else:
+            if (u.scheme != 'https' or not u.hostname or u.username or u.password or u.query
+                    or u.fragment or u.path not in ('', '/') or u.port not in (None, 443)):
+                raise ValueError('Canonical HTTPS issuer origin required')
+            self.issuer = 'https://' + host
         self.resource = resource or self.issuer + '/mcp'
         if self.resource != self.issuer + '/mcp':
             raise ValueError('Resource must be the issuer MCP URL')

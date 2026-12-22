@@ -10,3 +10,5 @@ build/
 # Node tooling (cloudflare/)
 node_modules/
 tests/dispatcher_lightweight_measurements.json
+config.json
+runtime/

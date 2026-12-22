@@ -4,8 +4,8 @@
   "listen_host": "127.0.0.1",
   "listen_port": 18791,
   "http_accept_backlog": 256,
-  "issuer": "https://example.com",
-  "resource": "https://example.com/mcp",
+  "issuer": "http://127.0.0.1:18791",
+  "resource": "http://127.0.0.1:18791/mcp",
   "runtime_directory": "runtime",
   "global_slots": 128,
   "reserved_control_slots": 8,
@@ -69,13 +69,13 @@
         "*"
       ],
       "work_classes": [
-        "*"
+        "diagnostic"
       ]
     }
   ],
   "grant_reference": "REPLACE_ME",
   "allowed_origins": [
-    "https://example.com"
+    "http://127.0.0.1:18791"
   ],
   "memory_min_available_mb": 2048,
   "cpu_pause_threshold_percent": 95,

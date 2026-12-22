@@ -38,8 +38,14 @@ import webbrowser
 from oauth import _dpapi
 
 ROOT = Path(__file__).resolve().parent
-ISSUER = 'https://example.com'
-RESOURCE = ISSUER + '/mcp'
+_CFG_PATH = ROOT / 'config.json'
+try:
+    _CFG = json.loads(_CFG_PATH.read_text(encoding='utf-8-sig'))
+except Exception as _exc:
+    raise RuntimeError('config.json must sit next to peer_client.py (copy '
+                       'config.example.json and fill it in): %s' % _exc)
+ISSUER = str(_CFG['issuer']).rstrip('/')
+RESOURCE = str(_CFG.get('resource') or ISSUER + '/mcp')
 SCOPE = 'deus:messages offline_access'
 SAFE_PEER = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')
 
