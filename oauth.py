@@ -117,7 +117,8 @@ class OAuthStore:
             if (u.scheme != 'http' or u.username or u.password or u.query
                     or u.fragment or u.path not in ('', '/')):
                 raise ValueError('Loopback issuers must be credential-free HTTP origins without paths')
-            self.issuer = 'http://' + host + (':' + str(u.port) if u.port else '')
+            formatted_host = f'[{host}]' if ':' in host else host
+            self.issuer = 'http://' + formatted_host + (':' + str(u.port) if u.port else '')
         else:
             if (u.scheme != 'https' or not u.hostname or u.username or u.password or u.query
                     or u.fragment or u.path not in ('', '/') or u.port not in (None, 443)):

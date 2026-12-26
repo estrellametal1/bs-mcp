@@ -20,6 +20,8 @@ def _host_is_public(host: str) -> bool:
         return False
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
         if (ip.is_private or ip.is_loopback or ip.is_link_local
                 or ip.is_unspecified or ip.is_multicast or ip.is_reserved):
             return False
@@ -49,6 +51,7 @@ class IsolatedBrowserReader:
                 try:
                     u = urlsplit(route.request.url)
                     if (u.scheme not in ('http', 'https') or not u.hostname
+                            or u.username or u.password
                             or not _host_is_public(u.hostname)):
                         route.abort()
                         return
