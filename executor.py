@@ -19,6 +19,29 @@ class ExecutionError(Exception):
 _cpu_lock=threading.Lock()
 _cpu_previous=None
 
+# Explicit allowlist of minimal OS environment variables passed to shell jobs.
+# Host, gateway and agent environment variables are never inherited by default.
+_WINDOWS_SHELL_ENV=frozenset((
+    'COMSPEC',
+    'NUMBER_OF_PROCESSORS',
+    'OS',
+    'PATH',
+    'PATHEXT',
+    'PROCESSOR_ARCHITECTURE',
+    'SYSTEMDRIVE',
+    'SYSTEMROOT',
+    'TEMP',
+    'TMP',
+    'WINDIR',
+))
+_POSIX_SHELL_ENV=frozenset(('HOME','LANG','LC_ALL','PATH','TERM','TMPDIR'))
+
+def _shell_env(source=None):
+    raw=os.environ if source is None else source
+    if os.name=='nt':
+        return {k:v for k,v in raw.items() if k.upper() in _WINDOWS_SHELL_ENV}
+    return {k:v for k,v in raw.items() if k in _POSIX_SHELL_ENV}
+
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
@@ -131,9 +154,7 @@ class LocalExecutor:
             elif shell=='cmd':argv=[str(Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32/cmd.exe'),'/d','/s','/c',command]
             else:raise ExecutionError('unsupported_shell')
             directory=self.runtime/'commands'/job['job_id'];directory.mkdir(parents=True,exist_ok=False)
-            env=dict(os.environ)
-            for name in list(env):
-                if any(word in name.upper() for word in ('TOKEN','SECRET','PASSWORD','API_KEY','AUTH_KEY')):env.pop(name,None)
+            env=_shell_env()
             proc=OwnedProcess(argv,str(cwd),directory,timeout,env=env)
             with self.lock:self.processes[job['job_id']]=proc
             try:

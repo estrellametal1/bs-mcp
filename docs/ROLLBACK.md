@@ -8,7 +8,7 @@ This is the first installed shared-gateway release. No earlier accepted local Co
 
 1. Read the authoritative checkpoint and runtime process/heartbeat. Bind any action to the exact installed task, gateway PID/start identity and owned dedicated tunnel PID; do not act on process names alone.
 2. Record queued/running jobs and original request IDs, pending controls, result/cleanup receipts and any uncertain effects. Never reset IDs or replay an uncertain write/command merely because a rollback is planned.
-3. Preserve source/configuration hashes and existing backup material. Use `node cloudflare/manage.mjs snapshot` for a fresh local Cloudflare resource/source snapshot when needed. Do not expose or copy raw tokens, OAuth registries, private operational databases or private Project contents into a source/report archive.
+3. Preserve source/configuration hashes and existing backup material. Capture a fresh local Cloudflare resource/source snapshot with your operator tooling when needed (maintainer scripts are excluded from the public plugin package). Do not expose or copy raw tokens, OAuth registries, private operational databases or private Project contents into a source/report archive.
 4. Keep the private runtime directory, DPAPI blobs, OAuth clients/grants/revocation, job/broker stores, file revisions and failed-attempt evidence intact. Do not delete or replace them with an independent desktop gateway's state.
 
 ## Stop shared work and its process only

@@ -45,7 +45,7 @@ The shared gateway owns its own cloudflared child and Windows Job Object through
 
 The shared process starts from the single `DEUS_OS_COMMAND_CENTER` same-user interactive logon task. The dedicated child uses the existing official cloudflared executable configured in `config.json`, but owns a different process, token and tunnel. A shared gateway shutdown terminates only its owned child/job. No separate recurring transport scheduler or general process-name termination was introduced.
 
-The shared credential is current-user DPAPI ciphertext in `runtime/cloudflare-tunnel.dpapi` under the private runtime ACL. It is decrypted only for the dedicated child's environment; no raw credential is placed in argv, source or deployment reports. Existing encrypted Wrangler authentication is used by maintenance tooling, with token retrieval captured in memory. Do not run `manage.mjs provision` as a routine status check: it is an enrollment operation and preserves/refuses an existing credential.
+The shared credential is current-user DPAPI ciphertext in `runtime/cloudflare-tunnel.dpapi` under the private runtime ACL. It is decrypted only for the dedicated child's environment; no raw credential is placed in argv, source or deployment reports. Maintenance provisioning scripts (`manage.mjs`) are excluded from the public plugin package.
 
 ## Preserved Peer route
 
@@ -76,7 +76,7 @@ Use the existing isolated Wrangler 4.164.0 client at:
 <REPO_ROOT>/node_modules/wrangler/bin/wrangler.js
 ```
 
-The deployment definition is this project's `cloudflare/wrangler.json`. Before any future update, capture `node cloudflare/manage.mjs snapshot`, verify expected account/tunnel/service/Worker identities and preserve the prior source/configuration. Snapshot mode is read-only with respect to Cloudflare but writes a new local backup. Never substitute a different account, bind to an original desktop tunnel, reset the shared credential, or recreate existing resources to force a retry.
+The deployment definition is this project's `cloudflare/wrangler.json`. Before any future update, capture a local Cloudflare resource/source snapshot with your operator tooling (excluded from this public plugin package), verify expected account/tunnel/service/Worker identities and preserve the prior source/configuration. Never substitute a different account, bind to an original desktop tunnel, reset the shared credential, or recreate existing resources to force a retry.
 
 After an authorized deployment, verify the active version, both custom domains and exact VPC mappings, hostname-validated TLS, shared public health, OAuth metadata and real authenticated MCP behavior. Verify Owner's original connector through its authenticated status/echo path. Preserve the observed Peer endpoint behavior without controlling his machine. Restore a stopped shared gateway only through its own task and owner controls.
 

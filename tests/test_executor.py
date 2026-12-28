@@ -15,7 +15,7 @@ from unittest.mock import patch
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from executor import LocalExecutor, ExecutionError, exclusive_file
+from executor import LocalExecutor, ExecutionError, exclusive_file, _shell_env
 
 
 class ExecutorTests(unittest.TestCase):
@@ -64,9 +64,29 @@ class ExecutorTests(unittest.TestCase):
                          'expected_sha256': 'MISSING', 'revision_note': 'must not overwrite'})
 
     def test_private_runtime_and_other_connector_path_denied(self):
-        for path in (self.runtime / 'oauth.sqlite3', Path(r'<REPO_ROOT>\private.txt')):
+        for path in (self.runtime / 'oauth.sqlite3', self.root / 'gateway.py', Path(r'<REPO_ROOT>\private.txt')):
             with self.assertRaises(ExecutionError):
                 self.run_job('cc_read_file', {'path': str(path)})
+
+    def test_shell_env_allowlist_excludes_unrelated_host_variables(self):
+        synthetic_host_env = {
+            'PATH': r'C:\Windows\System32',
+            'SystemRoot': r'C:\Windows',
+            'COMSPEC': r'C:\Windows\System32\cmd.exe',
+            'TEMP': r'C:\Temp',
+            'TMP': r'C:\Temp',
+            'UNRELATED_HOST_VAR': 'must-not-leak',
+            'AWS_ACCESS_KEY_ID': 'AKIA-synthetic',
+            'GH_CREDENTIAL': 'synthetic-cred',
+            'MY_SESSION_COOKIE': 'synthetic-cookie',
+            'OPENAI_ORG_ID': 'org-synthetic',
+            'DEUS_EXECUTOR_SYNTHETIC_TOKEN': 'synthetic-token',
+        }
+        filtered = _shell_env(synthetic_host_env)
+        self.assertIn('PATH', filtered)
+        for forbidden in ('UNRELATED_HOST_VAR', 'AWS_ACCESS_KEY_ID', 'GH_CREDENTIAL',
+                          'MY_SESSION_COOKIE', 'OPENAI_ORG_ID', 'DEUS_EXECUTOR_SYNTHETIC_TOKEN'):
+            self.assertNotIn(forbidden, filtered)
 
     def test_destination_and_preexecution_cancel_denied(self):
         with self.assertRaises(ExecutionError):
@@ -89,16 +109,28 @@ class ExecutorTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'nt', 'Windows owned Job Object acceptance')
     def test_real_shell_output_and_child_environment_isolation(self):
-        command = "Write-Output 'executor-owned-shell'; [Console]::Error.WriteLine('executor-owned-stderr'); if(Test-Path Env:DEUS_EXECUTOR_SYNTHETIC_TOKEN){Write-Output 'TOKEN_LEAK'}else{Write-Output 'TOKEN_ABSENT'}"
-        with patch.dict(os.environ, {'DEUS_EXECUTOR_SYNTHETIC_TOKEN': 'synthetic-not-a-credential'}):
+        command = (
+            "Write-Output 'executor-owned-shell'; "
+            "[Console]::Error.WriteLine('executor-owned-stderr'); "
+            "foreach($n in @('DEUS_EXECUTOR_SYNTHETIC_TOKEN','UNRELATED_HOST_VAR','AWS_ACCESS_KEY_ID','MY_SESSION_COOKIE')){"
+            "if(Test-Path ('Env:'+$n)){Write-Output ('LEAK:'+$n)}else{Write-Output ('ABSENT:'+$n)}}"
+        )
+        injected = {
+            'DEUS_EXECUTOR_SYNTHETIC_TOKEN': 'synthetic-not-a-credential',
+            'UNRELATED_HOST_VAR': 'synthetic-host-value',
+            'AWS_ACCESS_KEY_ID': 'synthetic-aws-key-id',
+            'MY_SESSION_COOKIE': 'synthetic-cookie',
+        }
+        with patch.dict(os.environ, injected):
             result = self.run_job('cc_run_command', {'command': command,
                                   'working_directory': str(self.files), 'timeout_seconds': 10})
             self.assertEqual('synthetic-not-a-credential', os.environ['DEUS_EXECUTOR_SYNTHETIC_TOKEN'])
         self.assertEqual(0, result['exit_code'])
         self.assertIn('executor-owned-shell', result['stdout'])
         self.assertIn('executor-owned-stderr', result['stderr'])
-        self.assertIn('TOKEN_ABSENT', result['stdout'])
-        self.assertNotIn('TOKEN_LEAK', result['stdout'])
+        for name in injected:
+            self.assertIn('ABSENT:' + name, result['stdout'])
+            self.assertNotIn('LEAK:' + name, result['stdout'])
         self.assertTrue(result['evidence_verified_complete'])
         self.assertTrue(result['tree_verified_stopped'])
         self.assertEqual(0, result['owned_active_processes'])
